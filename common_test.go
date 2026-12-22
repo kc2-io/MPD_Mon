@@ -1,9 +1,6 @@
 package main
 
 import (
-	"archive/zip"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 )
@@ -25,25 +22,26 @@ func TestCategory(t *testing.T) {
 		t.Fatal("group")
 	}
 }
-func TestZip(t *testing.T) {
-	d := t.TempDir()
-	dir := filepath.Join(d, "run")
-	os.Mkdir(dir, 0700)
-	hw := filepath.Join(d, "hardware.csv")
-	os.WriteFile(hw, []byte("sensor"), 0600)
-	os.WriteFile(filepath.Join(dir, "apps.csv"), []byte("cpu"), 0600)
-	if err := pack(dir, hw); err != nil {
-		t.Fatal(err)
+func TestCaptureDefaults(t *testing.T) {
+	if sampleInterval != 5*time.Second {
+		t.Fatal(sampleInterval)
 	}
-	z, e := zip.OpenReader(dir + ".zip")
-	if e != nil {
-		t.Fatal(e)
+	for _, tc := range []struct {
+		args []string
+		want bool
+	}{{nil, false}, {[]string{"--frames"}, true}, {[]string{"--frames=false"}, false}} {
+		got, err := frameOption(tc.args)
+		if err != nil || got != tc.want {
+			t.Fatalf("args %v: %t, %v", tc.args, got, err)
+		}
 	}
-	defer z.Close()
-	if len(z.File) != 2 || z.File[1].Name != "HWiNFO.csv" {
-		t.Fatal(z.File)
-	}
-	if pack(dir, hw) == nil {
-		t.Fatal("overwriting")
+}
+
+func TestFiveSecondRates(t *testing.T) {
+	a := sample{at: time.Now(), hasIO: true}
+	b := sample{at: a.at.Add(sampleInterval), cpu: 10000000, read: 10000, write: 5000, hasIO: true}
+	cpu, read, write := delta(a, b, 20)
+	if cpu != "1.000" || read != "2000" || write != "1000" {
+		t.Fatal(cpu, read, write)
 	}
 }

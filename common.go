@@ -1,14 +1,25 @@
 package main
 
 import (
-	"archive/zip"
+	"flag"
 	"fmt"
-	"io"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 )
+
+const sampleInterval = 5 * time.Second
+
+func frameOption(args []string) (bool, error) {
+	flags := flag.NewFlagSet("MPD_Mon", flag.ContinueOnError)
+	frames := flags.Bool("frames", false, "enable per-frame Fortnite logging with PresentMon")
+	if err := flags.Parse(args); err != nil {
+		return false, err
+	}
+	if flags.NArg() != 0 {
+		return false, fmt.Errorf("unexpected argument %q", flags.Arg(0))
+	}
+	return *frames, nil
+}
 
 type sample struct {
 	start, cpu, read, write uint64
@@ -27,55 +38,6 @@ func delta(a, b sample, n int) (cpu, read, write string) {
 		write = fmt.Sprintf("%.0f", float64(b.write-a.write)/dt)
 	}
 	return
-}
-func pack(dir, hw string) (err error) {
-	f, e := os.OpenFile(dir+".zip", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-	if e != nil {
-		return e
-	}
-	z := zip.NewWriter(f)
-	defer func() {
-		if e := z.Close(); err == nil {
-			err = e
-		}
-		if e := f.Close(); err == nil {
-			err = e
-		}
-		if err != nil {
-			os.Remove(f.Name())
-		}
-	}()
-	add := func(path, name string) error {
-		src, e := os.Open(path)
-		if e != nil {
-			return e
-		}
-		defer src.Close()
-		dst, e := z.Create(name)
-		if e != nil {
-			return e
-		}
-		_, e = io.Copy(dst, src)
-		return e
-	}
-	files, e := os.ReadDir(dir)
-	if e != nil {
-		return e
-	}
-	for _, p := range files {
-		if p.Type().IsRegular() {
-			if e := add(filepath.Join(dir, p.Name()), p.Name()); e != nil {
-				return e
-			}
-		}
-	}
-	if hw != "" {
-		if !strings.EqualFold(filepath.Ext(hw), ".csv") {
-			return fmt.Errorf("expected a CSV")
-		}
-		return add(hw, "HWiNFO.csv")
-	}
-	return nil
 }
 
 type group struct {

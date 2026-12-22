@@ -75,7 +75,7 @@ func capture(dir string, withFrames bool, lines <-chan string) {
 	log, e := os.Create(filepath.Join(dir, "status.txt"))
 	must(e)
 	defer log.Close()
-	fmt.Fprintf(log, "Start %s, logical CPUs %d, frames requested %t\n", stamp(), runtime.NumCPU(), withFrames)
+	fmt.Fprintf(log, "Start %s, logical CPUs %d, sample interval %s, frames requested %t\n", stamp(), runtime.NumCPU(), sampleInterval, withFrames)
 	create := func(name, header string) (*csv.Writer, func()) {
 		f, e := os.Create(filepath.Join(dir, name+".csv"))
 		must(e)
@@ -112,7 +112,7 @@ func capture(dir string, withFrames bool, lines <-chan string) {
 	fmt.Println("Enter 1 for Cricut start, 2 for Cricut end, or type any event note. Type STOP and press Enter to finish.")
 	mark("Capture started")
 	var prev state
-	tick := time.NewTicker(time.Second)
+	tick := time.NewTicker(sampleInterval)
 	defer tick.Stop()
 	warned := false
 	for {
@@ -172,31 +172,16 @@ func main() {
 		fmt.Println("Press Enter to close.")
 		<-lines
 	}()
+	withFrames, e := frameOption(os.Args[1:])
+	must(e)
 	root, e := os.UserHomeDir()
 	must(e)
 	dir := filepath.Join(root, "MPD_Mon", time.Now().Format("20060102-150405"))
 	must(os.MkdirAll(filepath.Dir(dir), 0700))
 	must(os.Mkdir(dir, 0700))
 	fmt.Println("Saving to", dir)
-	fmt.Println("Start HWiNFO CSV logging first. Add per-frame Fortnite capture? [y/N] then Enter")
-	line, ok := <-lines
-	if !ok {
-		return
-	}
-	capture(dir, strings.EqualFold(line, "y"), lines)
-	fmt.Println("Stop HWiNFO logging. Paste the full path to its CSV, or press Enter to skip.")
-	for {
-		hw := strings.Trim(<-lines, "\"")
-		if hw != "" {
-			s, e := os.Stat(hw)
-			if e != nil || !s.Mode().IsRegular() || !strings.EqualFold(filepath.Ext(hw), ".csv") {
-				fmt.Println("CSV not found. Retry or press Enter to skip.")
-				continue
-			}
-		}
-		fmt.Println("Compressing...")
-		must(pack(dir, hw))
-		fmt.Println("Saved", dir+".zip")
-		return
-	}
+	fmt.Printf("Sampling every %s. PresentMon requested: %t.\n", sampleInterval, withFrames)
+	capture(dir, withFrames, lines)
+	fmt.Println("Logs saved in", dir)
+	fmt.Println("If HWiNFO is running, stop its CSV logging separately.")
 }
