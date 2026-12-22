@@ -1,0 +1,6 @@
+*.exe
+*.csv
+*.zip
+*.log
+*.etl
+status.txt
