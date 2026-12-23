@@ -3,7 +3,7 @@ MPD_Mon for Windows x64
 
 MPD_Mon records per-process CPU and I/O, NVIDIA encoder sessions and timestamped events alongside an HWiNFO sensor log. It can also capture Fortnite frame times.
 
-Download MPD_Mon.exe from the GitHub prerelease or build from source below. MPD_Mon.exe is an unsigned local diagnostic tool. There is no installer or automatic upload. PresentMon.exe is Intel's optional console tool. HWiNFO is separate.
+Download MPD_Mon.exe from the GitHub prerelease or build from source below. Versions through v0.1.0-alpha.2 are unsigned. For signed releases, verify the publisher in Properties > Digital Signatures. There is no installer or automatic upload. PresentMon.exe is Intel's optional console tool. HWiNFO is separate.
 
 First run
 ---------
@@ -33,3 +33,15 @@ go build -trimpath -o MPD_Mon.exe .
 For frame capture, place the optional PresentMon binary beside MPD_Mon.exe.
 The optional executable is the unmodified PresentMon-2.6.1-x64.exe renamed PresentMon.exe. MPD_Mon checks the SHA-256 digest before launching it.
 [Download PresentMon 2.6.1 from Intel](https://github.com/GameTechDev/PresentMon/releases/tag/v2.6.1)
+
+Windows release signing
+-----------------------
+Push a new v-prefixed tag on a reviewed main commit. The Windows executable
+workflow runs tests, vet and a build. Check the tag and commit before approving
+the release-windows deployment. Only the signing job requests GitHub OIDC
+credentials for Azure Artifact Signing. It checks the signature chain, exact
+publisher and timestamp before computing SHA-256.
+
+Download MPD_Mon-signed-windows-x64 from that run. Publish its MPD_Mon.exe
+and SHA256SUMS.txt together as release assets. Never publish internal-unsigned
+or rebuild the executable after signing. The workflow does not publish a release.
